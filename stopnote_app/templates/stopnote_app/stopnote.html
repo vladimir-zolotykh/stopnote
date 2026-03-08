@@ -1,76 +1,84 @@
-<style>
-    body { background: #121214; color: white; font-family: sans-serif; text-align: center; }
-    .display { font-size: 5rem; margin: 40px 0; font-variant-numeric: tabular-nums; }
-    .btn { 
-        display: block; width: 80%; margin: 10px auto; padding: 20px; 
-        border-radius: 50px; border: none; font-size: 1.2rem; cursor: pointer;
-    }
-    .btn-stop { background: #f8b4b4; color: #4a0000; }
-    .btn-gray { background: #2c2c2e; color: white; }
-    .lap-list { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
-    .lap-card { background: #1c1c1e; border: 1px solid #444; border-radius: 15px; padding: 10px; width: 100px; }
-</style>
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <title>Stopwatch</title>
+        <style>
+         body { background: #121214; color: white; font-family: sans-serif; text-align: center; }
+         .display { font-size: 5rem; margin: 40px 0; font-variant-numeric: tabular-nums; }
+         .btn { 
+             display: block; width: 80%; margin: 10px auto; padding: 20px; 
+             border-radius: 50px; border: none; font-size: 1.2rem; cursor: pointer;
+         }
+         .btn-stop { background: #f8b4b4; color: #4a0000; }
+         .btn-gray { background: #2c2c2e; color: white; }
+         .lap-list { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+         .lap-card { background: #1c1c1e; border: 1px solid #444; border-radius: 15px; padding: 10px; width: 100px; }
+        </style>
+    </head>
+    <body>
+        <div class="display" id="main-display">00:00.00</div>
 
-<div class="display" id="main-display">00:00.00</div>
+        <form method="POST" id="lap-form">
+            {% csrf_token %}
+            <input type="hidden" name="lap_time" id="input-lap-time">
+            <input type="hidden" name="total_time" id="input-total-time">
+            
+            <button type="button" class="btn btn-stop" id="start-stop">Start</button>
+            <button type="button" class="btn btn-gray" id="reset-btn">Reset</button>
+            
+            <div style="margin: 10px;">
+                <input type="text" name="note" id="lap-note" placeholder="Add lap note..." 
+                       style="background: #2c2c2e; border: none; color: white; padding: 10px; border-radius: 10px;">
+                <button type="submit" class="btn btn-gray" style="width: auto; display: inline-block;">Lap</button>
+            </div>
+        </form>
 
-<form method="POST" id="lap-form">
-    {% csrf_token %}
-    <input type="hidden" name="lap_time" id="input-lap-time">
-    <input type="hidden" name="total_time" id="input-total-time">
-    
-    <button type="button" class="btn btn-stop" id="start-stop">Start</button>
-    <button type="button" class="btn btn-gray" id="reset-btn">Reset</button>
-    
-    <div style="margin: 10px;">
-        <input type="text" name="note" id="lap-note" placeholder="Add lap note..." 
-               style="background: #2c2c2e; border: none; color: white; padding: 10px; border-radius: 10px;">
-        <button type="submit" class="btn btn-gray" style="width: auto; display: inline-block;">Lap</button>
-    </div>
-</form>
+        <hr>
 
-<hr>
+        <div class="lap-list">
+            {% for lap in laps %}
+            <div class="lap-card">
+                <small>0{{ lap.lap_number }}</small><br>
+                <strong>{{ lap.lap_time }}</strong><br>
+                <small>{{ lap.total_time }}</small><br>
+                <p style="font-size: 0.7rem; color: #888;">{{ lap.note }}</p>
+            </div>
+            {% endfor %}
+        </div>
 
-<div class="lap-list">
-    {% for lap in laps %}
-    <div class="lap-card">
-        <small>0{{ lap.lap_number }}</small><br>
-        <strong>{{ lap.lap_time }}</strong><br>
-        <small>{{ lap.total_time }}</small><br>
-        <p style="font-size: 0.7rem; color: #888;">{{ lap.note }}</p>
-    </div>
-    {% endfor %}
-</div>
+        <script>
+         let startTime, elapsedTime = 0, timerInterval;
 
-<script>
- let startTime, elapsedTime = 0, timerInterval;
+         function timeToString(time) {
+             let diffInMin = time / 60000;
+             let mm = Math.floor(diffInMin);
+             let diffInSec = (diffInMin - mm) * 60;
+             let ss = Math.floor(diffInSec);
+             let diffInMs = (diffInSec - ss) * 100;
+             let ms = Math.floor(diffInMs);
+             return `${mm.toString().padStart(2, "0")}:${ss.toString().padStart(2, "0")}.${ms.toString().padStart(2, "0")}`;
+         }
 
- function timeToString(time) {
-     let diffInMin = time / 60000;
-     let mm = Math.floor(diffInMin);
-     let diffInSec = (diffInMin - mm) * 60;
-     let ss = Math.floor(diffInSec);
-     let diffInMs = (diffInSec - ss) * 100;
-     let ms = Math.floor(diffInMs);
-     return `${mm.toString().padStart(2, "0")}:${ss.toString().padStart(2, "0")}.${ms.toString().padStart(2, "0")}`;
- }
+         document.getElementById("start-stop").addEventListener("click", function() {
+             if (this.innerHTML === "Start") {
+                 startTime = Date.now() - elapsedTime;
+                 timerInterval = setInterval(() => {
+                     elapsedTime = Date.now() - startTime;
+                     document.getElementById("main-display").innerHTML = timeToString(elapsedTime);
+                     document.getElementById("input-total-time").value = timeToString(elapsedTime);
+                 }, 10);
+                 this.innerHTML = "Stop";
+             } else {
+                 clearInterval(timerInterval);
+                 this.innerHTML = "Start";
+             }
+         });
 
- document.getElementById("start-stop").addEventListener("click", function() {
-     if (this.innerHTML === "Start") {
-         startTime = Date.now() - elapsedTime;
-         timerInterval = setInterval(() => {
-             elapsedTime = Date.now() - startTime;
-             document.getElementById("main-display").innerHTML = timeToString(elapsedTime);
-             document.getElementById("input-total-time").value = timeToString(elapsedTime);
-         }, 10);
-         this.innerHTML = "Stop";
-     } else {
-         clearInterval(timerInterval);
-         this.innerHTML = "Start";
-     }
- });
-
- // Simple lap logic: for this demo, lap time = total time (simplification)
- document.getElementById("lap-form").onsubmit = function() {
-     document.getElementById("input-lap-time").value = document.getElementById("main-display").innerHTML;
- };
-</script>
+         // Simple lap logic: for this demo, lap time = total time (simplification)
+         document.getElementById("lap-form").onsubmit = function() {
+             document.getElementById("input-lap-time").value = document.getElementById("main-display").innerHTML;
+         };
+        </script>
+    </body>
+</html>
